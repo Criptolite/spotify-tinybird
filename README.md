@@ -3,7 +3,7 @@
 A small data API and dashboard I built as a product designer, to learn how
 [Tinybird](https://www.tinybird.co) works from the user's side.
 
-**Live page:** https://YOUR-GITHUB-USERNAME.github.io/spotify-tinybird/
+**Live page:** https://criptolite.github.io/spotify-tinybird/
 
 It shows a year of my Spotify listening (Nov 2025 – Nov 2026): total hours,
 top artists, when in the day I listen, and the songs I skip the most. Every
