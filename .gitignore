@@ -1,0 +1,18 @@
+# Tinybird login (full-access key) - never commit
+.tinyb
+.tinyb*
+.env
+.env.*
+
+# Raw personal listening data (the page only shows aggregates via the API)
+*.ndjson
+*.csv
+my_spotify_data*/
+*.zip
+
+# Tinybird local / tooling
+.tinyb_local/
+.venv/
+__pycache__/
+.DS_Store
+Thumbs.db
