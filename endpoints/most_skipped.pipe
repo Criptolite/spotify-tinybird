@@ -1,0 +1,24 @@
+DESCRIPTION >
+    Songs skipped most often (a play under 30 seconds counts as a skip). Optional params: start, end, min_plays (default 5), limit (default 10).
+
+TOKEN "spotify_read" READ
+
+NODE most_skipped_node
+SQL >
+    %
+    SELECT
+        track,
+        artist,
+        countIf(ms_played < 30000) AS skips,
+        count() AS plays,
+        round(skips / plays * 100) AS skip_rate
+    FROM listening
+    WHERE 1 = 1
+    {% if defined(start) %} AND played_at >= {{ DateTime(start) }} {% end %}
+    {% if defined(end) %} AND played_at < {{ DateTime(end) }} {% end %}
+    GROUP BY track, artist
+    HAVING plays >= {{ Int32(min_plays, 5) }} AND skips > 0
+    ORDER BY skip_rate DESC, plays DESC
+    LIMIT {{ Int32(limit, 10) }}
+
+TYPE endpoint

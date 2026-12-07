@@ -1,0 +1,11 @@
+DESCRIPTION >
+    One row per Spotify play (account data export, Nov 2025 - Nov 2026). played_at is UTC.
+
+SCHEMA >
+    artist String `json:$.artist`,
+    ms_played Int32 `json:$.ms_played`,
+    played_at DateTime `json:$.played_at`,
+    track String `json:$.track`
+
+ENGINE "MergeTree"
+ENGINE_SORTING_KEY "played_at, artist"

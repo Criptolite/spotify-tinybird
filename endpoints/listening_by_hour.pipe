@@ -1,0 +1,20 @@
+DESCRIPTION >
+    Plays and hours listened for each hour of the day (UTC). Optional params: start, end.
+
+TOKEN "spotify_read" READ
+
+NODE listening_by_hour_node
+SQL >
+    %
+    SELECT
+        toHour(played_at) AS hour,
+        count() AS plays,
+        round(sum(ms_played) / 3600000, 1) AS hours
+    FROM listening
+    WHERE 1 = 1
+    {% if defined(start) %} AND played_at >= {{ DateTime(start) }} {% end %}
+    {% if defined(end) %} AND played_at < {{ DateTime(end) }} {% end %}
+    GROUP BY hour
+    ORDER BY hour WITH FILL FROM 0 TO 24
+
+TYPE endpoint

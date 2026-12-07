@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A year of listening · Spotify × Tinybird</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f7;
+    --surface: #fcfcfb;
+    --text-primary: #0b0b0b;
+    --text-secondary: #52514e;
+    --text-muted: #898781;
+    --grid: #e1e0d9;
+    --baseline: #c3c2b7;
+    --border: rgba(11,11,11,0.10);
+    --series: #2a78d6;
+    --series-hover: #256abf;
+    --track: #cde2fb;
+    --critical: #d03b3b;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0d0d0d;
+      --surface: #1a1a19;
+      --text-primary: #f0efec;
+      --text-secondary: #c3c2b7;
+      --text-muted: #898781;
+      --grid: #2c2c2a;
+      --baseline: #383835;
+      --border: rgba(255,255,255,0.10);
+      --series: #3987e5;
+      --series-hover: #6da7ec;
+      --track: #184f95;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #898781;
+    --grid: #2c2c2a;
+    --baseline: #383835;
+    --border: rgba(255,255,255,0.10);
+    --series: #3987e5;
+    --series-hover: #6da7ec;
+    --track: #184f95;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--page);
+    color: var(--text-primary);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  main { max-width: 1040px; margin: 0 auto; padding: 48px 24px 64px; }
+  header { margin-bottom: 28px; }
+  .eyebrow { color: var(--text-secondary); font-size: 13px; letter-spacing: .02em; margin: 0 0 6px; }
+  h1 { font-size: 34px; line-height: 1.15; margin: 0 0 8px; font-weight: 650; letter-spacing: -0.01em; }
+  .lede { color: var(--text-secondary); margin: 0; max-width: 60ch; }
+
+  .filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 0 0 20px; }
+  .filters .label { color: var(--text-secondary); font-size: 13px; margin-right: 4px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 2px; }
+  .seg button {
+    font: inherit; font-size: 13px; color: var(--text-secondary); background: none; border: 0;
+    padding: 6px 12px; border-radius: 6px; cursor: pointer;
+  }
+  .seg button:hover { color: var(--text-primary); background: var(--border); }
+  .seg button[aria-pressed="true"] { color: var(--text-primary); background: var(--page); font-weight: 600; box-shadow: 0 0 0 1px var(--border); }
+  .range-note { color: var(--text-muted); font-size: 13px; }
+  .theme-toggle { margin-left: auto; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 20px 22px; }
+  .stats { display: grid; grid-template-columns: 1.4fr repeat(3, 1fr); gap: 12px; margin-bottom: 12px; }
+  .stat .k { color: var(--text-secondary); font-size: 13px; margin: 0 0 4px; }
+  .stat .v { font-size: 30px; font-weight: 600; line-height: 1.1; margin: 0; }
+  .stat.hero .v { font-size: 52px; }
+  .stat .sub { color: var(--text-muted); font-size: 13px; margin: 6px 0 0; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 16px; margin: 0; font-weight: 600; }
+  .card .desc { color: var(--text-secondary); font-size: 13px; margin: 2px 0 14px; }
+  .card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .view-toggle {
+    font: inherit; font-size: 12px; color: var(--text-secondary); background: none;
+    border: 1px solid var(--border); border-radius: 6px; padding: 4px 8px; cursor: pointer; white-space: nowrap;
+  }
+  .view-toggle:hover { color: var(--text-primary); }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; height: auto; overflow: visible; }
+  .chart svg text { fill: var(--text-secondary); font-size: 12px; }
+  .chart svg .muted { fill: var(--text-muted); }
+  .chart svg .value { fill: var(--text-primary); font-weight: 600; }
+  .chart svg .bar { fill: var(--series); transition: fill .12s; }
+  .chart svg .hit { fill: transparent; cursor: default; outline: none; }
+  .chart svg .hit:hover + .bar, .chart svg .hit:focus + .bar,
+  .chart svg g.row:hover .bar, .chart svg g.row:focus-within .bar { fill: var(--series-hover); }
+  .chart svg .gridline { stroke: var(--grid); stroke-width: 1; }
+  .chart svg .axis { stroke: var(--baseline); stroke-width: 1; }
+  .is-loading { opacity: .45; transition: opacity .15s; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--text-secondary); font-weight: 500; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  td .track { color: var(--text-primary); font-weight: 500; }
+  td .artist { color: var(--text-secondary); }
+  .meter { display: inline-block; width: 64px; height: 6px; border-radius: 3px; background: var(--grid); vertical-align: middle; margin-right: 8px; overflow: hidden; }
+  .meter > span { display: block; height: 100%; background: var(--series); border-radius: 3px; }
+
+  .tooltip {
+    position: fixed; pointer-events: none; z-index: 10; opacity: 0; transition: opacity .08s;
+    background: var(--surface); color: var(--text-primary); border: 1px solid var(--border);
+    border-radius: 8px; padding: 8px 10px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.12);
+    min-width: 120px;
+  }
+  .tooltip .tv { font-weight: 650; font-size: 15px; }
+  .tooltip .tk { color: var(--text-secondary); }
+  .tooltip .row { display: flex; align-items: center; gap: 8px; }
+  .tooltip .key { width: 12px; height: 2px; background: var(--series); border-radius: 1px; }
+
+  .how { margin-top: 12px; }
+  .pipeline { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0 14px; padding: 0; list-style: none; }
+  .pipeline li { border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 13px; background: var(--page); }
+  .pipeline .arrow { border: 0; background: none; padding: 0; color: var(--text-muted); }
+  code { font: 12px/1.5 ui-monospace, "Cascadia Code", Consolas, monospace; }
+  .endpoint { display: block; color: var(--text-secondary); word-break: break-all; margin: 4px 0; }
+  .error { border-color: var(--critical); color: var(--text-primary); margin-bottom: 12px; display: none; }
+  .error.show { display: block; }
+  footer { color: var(--text-muted); font-size: 12px; margin-top: 24px; }
+
+  @media (max-width: 760px) {
+    .stats { grid-template-columns: 1fr 1fr; }
+    .grid2 { grid-template-columns: 1fr; }
+    .stat.hero .v { font-size: 44px; }
+    .theme-toggle { margin-left: 0; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <p class="eyebrow">Spotify listening history · served live from a Tinybird API</p>
+    <h1>A year of listening</h1>
+    <p class="lede">Every song I played on Spotify, from late November 2025 to November 2026. The numbers on this page come straight from four SQL endpoints I built and published on Tinybird.</p>
+  </header>
+
+  <div class="filters" role="group" aria-label="Time period">
+    <span class="label">Period</span>
+    <div class="seg" id="periods">
+      <button type="button" data-months="0" aria-pressed="true">Whole year</button>
+      <button type="button" data-months="6" aria-pressed="false">Last 6 months</button>
+      <button type="button" data-months="3" aria-pressed="false">Last 3 months</button>
+      <button type="button" data-months="1" aria-pressed="false">Last month</button>
+    </div>
+    <span class="range-note" id="range-note"></span>
+    <div class="seg theme-toggle" role="group" aria-label="Colour theme">
+      <button type="button" data-theme-choice="light" aria-pressed="false">Light</button>
+      <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
+    </div>
+  </div>
+
+  <div class="card error" id="error" role="alert"></div>
+
+  <div id="content">
+    <section class="stats" aria-label="Totals">
+      <div class="card stat hero"><p class="k">Hours listened</p><p class="v" id="s-hours">–</p><p class="sub" id="s-hours-sub"></p></div>
+      <div class="card stat"><p class="k">Plays</p><p class="v" id="s-plays">–</p></div>
+      <div class="card stat"><p class="k">Artists</p><p class="v" id="s-artists">–</p><p class="sub" id="s-songs"></p></div>
+      <div class="card stat"><p class="k">Skipped</p><p class="v" id="s-skips">–</p><p class="sub">plays under 30 seconds</p></div>
+    </section>
+
+    <div class="grid2">
+      <section class="card" aria-labelledby="h-artists">
+        <div class="card-head">
+          <div><h2 id="h-artists">Top artists</h2><p class="desc">Hours listened, top 10</p></div>
+          <button class="view-toggle" type="button" data-target="artists">Show table</button>
+        </div>
+        <div class="chart" id="chart-artists"></div>
+        <div id="table-artists" hidden></div>
+      </section>
+
+      <section class="card" aria-labelledby="h-hours">
+        <div class="card-head">
+          <div><h2 id="h-hours">When I listen</h2><p class="desc">Hours listened by hour of day (UK time, UTC)</p></div>
+          <button class="view-toggle" type="button" data-target="hours">Show table</button>
+        </div>
+        <div class="chart" id="chart-hours"></div>
+        <div id="table-hours" hidden></div>
+      </section>
+    </div>
+
+    <section class="card" aria-labelledby="h-skipped">
+      <h2 id="h-skipped">Songs I skip the most</h2>
+      <p class="desc" id="skipped-desc">Share of plays that ended within 30 seconds, for songs played at least 5 times in this period</p>
+      <div id="table-skipped"></div>
+    </section>
+  </div>
+
+  <section class="card how" aria-labelledby="h-how">
+    <h2 id="h-how">How this works</h2>
+    <ol class="pipeline">
+      <li>Spotify data export (JSON)</li><li class="arrow" aria-hidden="true">→</li>
+      <li>Converted to NDJSON</li><li class="arrow" aria-hidden="true">→</li>
+      <li>Tinybird data source <code>listening</code></li><li class="arrow" aria-hidden="true">→</li>
+      <li>4 SQL endpoints</li><li class="arrow" aria-hidden="true">→</li>
+      <li>This page fetches JSON</li>
+    </ol>
+    <p class="desc">Requests made for the current view (read-only token removed):</p>
+    <div id="endpoints"></div>
+  </section>
+
+  <footer>Built by Jordan Amos Rocha. Data: my own Spotify account export. Times are UTC.</footer>
+</main>
+
+<div class="tooltip" id="tooltip" role="presentation"></div>
+
+<script src="config.js"></script>
+<script>
+(() => {
+  const { host, token } = window.TINYBIRD || {};
+  const $ = (id) => document.getElementById(id);
+  const NS = 'http://www.w3.org/2000/svg';
+  const fmt = new Intl.NumberFormat('en-GB');
+  const fmt1 = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 1 });
+  let state = { months: 0, dataEnd: null, data: null };
+
+  // ---------- theme ----------
+  const themeButtons = document.querySelectorAll('[data-theme-choice]');
+  function applyTheme(t) {
+    if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+    const effective = t || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    themeButtons.forEach(b => b.setAttribute('aria-pressed', String(b.dataset.themeChoice === effective)));
+  }
+  themeButtons.forEach(b => b.addEventListener('click', () => applyTheme(b.dataset.themeChoice)));
+  applyTheme(null);
+
+  // ---------- data ----------
+  async function call(pipe, params = {}) {
+    const q = new URLSearchParams(params);
+    const readable = Object.entries(params).map(([k, v]) => `${k}=${v}`).join('&');
+    const shown = `${host}/v0/pipes/${pipe}.json${readable ? '?' + readable : ''}`;
+    q.set('token', token);
+    const r = await fetch(`${host}/v0/pipes/${pipe}.json?${q}`);
+    if (!r.ok) throw new Error(`${pipe} returned ${r.status}`);
+    return { rows: (await r.json()).data, url: shown };
+  }
+  const iso = (d) => d.toISOString().slice(0, 19).replace('T', ' ');
+  function periodParams() {
+    if (!state.months || !state.dataEnd) return {};
+    // whole days: from midnight N months back up to midnight after the last play
+    const end = new Date(Date.UTC(state.dataEnd.getUTCFullYear(), state.dataEnd.getUTCMonth(), state.dataEnd.getUTCDate() + 1));
+    const start = new Date(end); start.setUTCMonth(start.getUTCMonth() - state.months);
+    return { start: iso(start), end: iso(end) };
+  }
+
+  // shorter periods have fewer repeat plays, so lower the bar for "most skipped"
+  const minPlays = () => (state.months === 0 || state.months >= 6 ? 5 : 3);
+
+  async function load() {
+    const content = $('content');
+    content.classList.add('is-loading');
+    $('error').classList.remove('show');
+    try {
+      const p = periodParams();
+      const [summary, artists, hours, skipped] = await Promise.all([
+        call('summary', p), call('top_artists', { ...p, limit: 10 }), call('listening_by_hour', p), call('most_skipped', { ...p, min_plays: minPlays(), limit: 10 }),
+      ]);
+      if (!state.dataEnd) state.dataEnd = new Date(summary.rows[0].last_play.replace(' ', 'T') + 'Z');
+      state.data = { summary: summary.rows[0], artists: artists.rows, hours: hours.rows, skipped: skipped.rows };
+      render();
+      const list = $('endpoints'); list.textContent = '';
+      for (const r of [summary, artists, hours, skipped]) { const c = document.createElement('code'); c.className = 'endpoint'; c.textContent = 'GET ' + r.url; list.appendChild(c); }
+    } catch (e) {
+      const box = $('error'); box.textContent = `Couldn't load data from Tinybird (${e.message}). Check your connection and reload the page.`; box.classList.add('show');
+    } finally {
+      content.classList.remove('is-loading');
+    }
+  }
+
+  document.querySelectorAll('#periods button').forEach(b => b.addEventListener('click', () => {
+    document.querySelectorAll('#periods button').forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    state.months = Number(b.dataset.months);
+    load();
+  }));
+
+  // ---------- render ----------
+  function render() {
+    const { summary: s, artists, hours, skipped } = state.data;
+    const d = (v) => new Date(v.replace(' ', 'T') + 'Z').toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+    $('range-note').textContent = s.plays ? `${d(s.first_play)} – ${d(s.last_play)}` : '';
+    $('s-hours').textContent = fmt1.format(s.hours);
+    const days = s.plays ? Math.max(1, Math.round((new Date(s.last_play.replace(' ', 'T')) - new Date(s.first_play.replace(' ', 'T'))) / 864e5)) : 0;
+    $('s-hours-sub').textContent = days ? `about ${fmt1.format(s.hours * 60 / days)} minutes a day` : '';
+    $('s-plays').textContent = fmt.format(s.plays);
+    $('s-artists').textContent = fmt.format(s.artists);
+    $('s-songs').textContent = `${fmt.format(s.songs)} different songs`;
+    $('s-skips').textContent = s.plays ? `${Math.round(s.skips / s.plays * 100)}%` : '–';
+
+    drawArtists(artists);
+    drawHours(hours);
+    tableArtists(artists);
+    tableHours(hours);
+    tableSkipped(skipped);
+  }
+
+  const el = (tag, attrs = {}, parent) => {
+    const n = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+    if (parent) parent.appendChild(n);
+    return n;
+  };
+  // bar with 4px rounded data-end, square at the baseline
+  function hBarPath(x, y, w, h, r = 4) {
+    r = Math.min(r, w, h / 2);
+    return `M${x},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h - r}Q${x + w},${y + h} ${x + w - r},${y + h}H${x}Z`;
+  }
+  function vBarPath(x, y, w, h, r = 4) {
+    r = Math.min(r, h, w / 2);
+    return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
+  }
+  function niceMax(v) { if (v <= 0) return 1; const p = 10 ** Math.floor(Math.log10(v)); const n = v / p; return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * p; }
+
+  const tip = $('tooltip');
+  function showTip(evt, value, label, extra) {
+    tip.textContent = '';
+    const v = document.createElement('div'); v.className = 'tv'; v.textContent = value; tip.appendChild(v);
+    const row = document.createElement('div'); row.className = 'row';
+    const key = document.createElement('span'); key.className = 'key'; row.appendChild(key);
+    const k = document.createElement('span'); k.className = 'tk'; k.textContent = label; row.appendChild(k);
+    tip.appendChild(row);
+    if (extra) { const e = document.createElement('div'); e.className = 'tk'; e.textContent = extra; tip.appendChild(e); }
+    let x, y;
+    if (evt.clientX !== undefined && evt.type !== 'focus') { x = evt.clientX; y = evt.clientY; }
+    else { const b = evt.target.getBoundingClientRect(); x = b.left + b.width / 2; y = b.top; }
+    tip.style.opacity = 1;
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    tip.style.left = Math.min(window.innerWidth - tw - 8, Math.max(8, x + 12)) + 'px';
+    tip.style.top = Math.max(8, y - th - 12) + 'px';
+  }
+  const hideTip = () => { tip.style.opacity = 0; };
+
+  function drawArtists(rows) {
+    const box = $('chart-artists'); box.textContent = '';
+    if (!rows.length) { box.textContent = 'No plays in this period.'; return; }
+    const W = Math.max(300, box.clientWidth), rowH = 30, barH = 18, labelW = Math.min(150, W * 0.36), valueW = 56;
+    const H = rows.length * rowH;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Top artists by hours listened' }, box);
+    const max = Math.max(...rows.map(r => r.hours));
+    const plotW = W - labelW - valueW;
+    el('line', { x1: labelW, x2: labelW, y1: 0, y2: H, class: 'axis' }, svg);
+    rows.forEach((r, i) => {
+      const y = i * rowH;
+      const g = el('g', { class: 'row' }, svg);
+      const t = el('text', { x: labelW - 10, y: y + rowH / 2 + 4, 'text-anchor': 'end' }, g);
+      let name = r.artist; t.textContent = name;
+      while (t.getComputedTextLength() > labelW - 14 && name.length > 3) { name = name.slice(0, -2); t.textContent = name.trimEnd() + '…'; }
+      const w = Math.max(2, (r.hours / max) * plotW);
+      const hit = el('rect', { x: 0, y, width: W, height: rowH, class: 'hit', tabindex: 0, 'aria-label': `${r.artist}: ${r.hours} hours, ${r.plays} plays` }, g);
+      el('path', { d: hBarPath(labelW + 1, y + (rowH - barH) / 2, w, barH), class: 'bar' }, g);
+      const v = el('text', { x: labelW + 1 + w + 6, y: y + rowH / 2 + 4, class: 'value' }, g); v.textContent = `${fmt1.format(r.hours)} h`;
+      const on = (e) => showTip(e, `${fmt1.format(r.hours)} hours`, r.artist, `${fmt.format(r.plays)} plays`);
+      hit.addEventListener('pointermove', on); hit.addEventListener('focus', on);
+      hit.addEventListener('pointerleave', hideTip); hit.addEventListener('blur', hideTip);
+    });
+  }
+
+  function drawHours(rows) {
+    const box = $('chart-hours'); box.textContent = '';
+    const W = Math.max(300, box.clientWidth), H = 260, padL = 34, padB = 26, padT = 22;
+    const svg = el('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Hours listened by hour of day' }, box);
+    const max = niceMax(Math.max(...rows.map(r => r.hours), 0.1));
+    const plotW = W - padL, plotH = H - padB - padT;
+    const isNice = (s) => { const n = s / 10 ** Math.floor(Math.log10(s)); return [1, 2, 5].some(k => Math.abs(n - k) < 1e-9); };
+    const ticks = [5, 4, 2].find(t => isNice(max / t)) || 4;
+    for (let i = 0; i <= ticks; i++) {
+      const v = max * i / ticks, y = padT + plotH - (v / max) * plotH;
+      if (i > 0) el('line', { x1: padL, x2: W, y1: y, y2: y, class: 'gridline' }, svg);
+      const t = el('text', { x: padL - 8, y: y + 4, 'text-anchor': 'end', class: 'muted' }, svg); t.textContent = fmt1.format(v);
+    }
+    el('line', { x1: padL, x2: W, y1: padT + plotH, y2: padT + plotH, class: 'axis' }, svg);
+    const slot = plotW / 24, bw = Math.min(24, slot - 2);
+    const peak = rows.reduce((a, b) => (b.hours > a.hours ? b : a), rows[0]);
+    rows.forEach((r) => {
+      const x = padL + r.hour * slot + (slot - bw) / 2;
+      const h = (r.hours / max) * plotH;
+      const g = el('g', { class: 'row' }, svg);
+      const hit = el('rect', { x: padL + r.hour * slot, y: padT, width: slot, height: plotH, class: 'hit', tabindex: 0, 'aria-label': `${String(r.hour).padStart(2, '0')}:00: ${r.hours} hours, ${r.plays} plays` }, g);
+      if (h > 0) el('path', { d: vBarPath(x, padT + plotH - h, bw, h), class: 'bar' }, g);
+      const label = `${String(r.hour).padStart(2, '0')}:00–${String((r.hour + 1) % 24).padStart(2, '0')}:00`;
+      const on = (e) => showTip(e, `${fmt1.format(r.hours)} hours`, label, `${fmt.format(r.plays)} plays`);
+      hit.addEventListener('pointermove', on); hit.addEventListener('focus', on);
+      hit.addEventListener('pointerleave', hideTip); hit.addEventListener('blur', hideTip);
+      if (r.hour % 3 === 0) { const t = el('text', { x: padL + r.hour * slot + slot / 2, y: H - 6, 'text-anchor': 'middle', class: 'muted' }, svg); t.textContent = String(r.hour).padStart(2, '0'); }
+    });
+    if (peak && peak.hours > 0) {
+      const t = el('text', { x: padL + peak.hour * slot + slot / 2, y: padT + plotH - (peak.hours / max) * plotH - 6, 'text-anchor': 'middle', class: 'value' }, svg);
+      t.textContent = `${fmt1.format(peak.hours)} h`;
+    }
+  }
+
+  function makeTable(cols, rows) {
+    const t = document.createElement('table');
+    const tr = t.createTHead().insertRow();
+    cols.forEach(c => { const th = document.createElement('th'); th.textContent = c.label; if (c.num) th.className = 'num'; tr.appendChild(th); });
+    const tb = t.createTBody();
+    rows.forEach(r => { const row = tb.insertRow(); cols.forEach(c => { const td = row.insertCell(); if (c.num) td.className = 'num'; c.cell(td, r); }); });
+    return t;
+  }
+  const txt = (f) => (td, r) => { td.textContent = f(r); };
+
+  function tableArtists(rows) {
+    const box = $('table-artists'); box.textContent = '';
+    box.appendChild(makeTable([
+      { label: 'Artist', cell: txt(r => r.artist) },
+      { label: 'Hours', num: true, cell: txt(r => fmt1.format(r.hours)) },
+      { label: 'Plays', num: true, cell: txt(r => fmt.format(r.plays)) },
+    ], rows));
+  }
+  function tableHours(rows) {
+    const box = $('table-hours'); box.textContent = '';
+    box.appendChild(makeTable([
+      { label: 'Hour (UTC)', cell: txt(r => `${String(r.hour).padStart(2, '0')}:00`) },
+      { label: 'Hours', num: true, cell: txt(r => fmt1.format(r.hours)) },
+      { label: 'Plays', num: true, cell: txt(r => fmt.format(r.plays)) },
+    ], rows));
+  }
+  function tableSkipped(rows) {
+    const box = $('table-skipped'); box.textContent = '';
+    $('skipped-desc').textContent = `Share of plays that ended within 30 seconds, for songs played at least ${minPlays()} times in this period`;
+    if (!rows.length) { box.textContent = `No song was played ${minPlays()} or more times in this period.`; return; }
+    box.appendChild(makeTable([
+      { label: 'Song', cell: (td, r) => {
+          const a = document.createElement('div'); a.className = 'track'; a.textContent = r.track; td.appendChild(a);
+          const b = document.createElement('div'); b.className = 'artist'; b.textContent = r.artist; td.appendChild(b);
+        } },
+      { label: 'Skip rate', num: true, cell: (td, r) => {
+          const m = document.createElement('span'); m.className = 'meter'; m.setAttribute('aria-hidden', 'true');
+          const f = document.createElement('span'); f.style.width = r.skip_rate + '%'; m.appendChild(f); td.appendChild(m);
+          td.appendChild(document.createTextNode(`${r.skip_rate}%`));
+        } },
+      { label: 'Skipped', num: true, cell: txt(r => `${r.skips} of ${r.plays}`) },
+    ], rows));
+  }
+
+  document.querySelectorAll('.view-toggle').forEach(b => b.addEventListener('click', () => {
+    const name = b.dataset.target, chart = $('chart-' + name), table = $('table-' + name);
+    const showTable = table.hidden;
+    table.hidden = !showTable; chart.hidden = showTable;
+    b.textContent = showTable ? 'Show chart' : 'Show table';
+    if (!showTable && state.data) render();
+  }));
+
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => state.data && render(), 120); });
+  if (!host || !token) { const box = $('error'); box.textContent = 'Missing config.js with the Tinybird host and read token.'; box.classList.add('show'); }
+  else load();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,21 @@
+DESCRIPTION >
+    Top artists by hours listened. Optional params: limit (default 10), start and end dates.
+
+TOKEN "spotify_read" READ
+
+NODE top_artists_node
+SQL >
+    %
+    SELECT
+        artist,
+        count() AS plays,
+        round(sum(ms_played) / 3600000, 1) AS hours
+    FROM listening
+    WHERE 1 = 1
+    {% if defined(start) %} AND played_at >= {{ DateTime(start) }} {% end %}
+    {% if defined(end) %} AND played_at < {{ DateTime(end) }} {% end %}
+    GROUP BY artist
+    ORDER BY hours DESC
+    LIMIT {{ Int32(limit, 10) }}
+
+TYPE endpoint

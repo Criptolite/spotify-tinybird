@@ -1,0 +1,22 @@
+DESCRIPTION >
+    Headline totals: plays, hours, artists, songs, skips, first and last play. Optional params: start, end.
+
+TOKEN "spotify_read" READ
+
+NODE summary_node
+SQL >
+    %
+    SELECT
+        count() AS plays,
+        round(sum(ms_played) / 3600000, 1) AS hours,
+        uniqExact(artist) AS artists,
+        uniqExact(artist, track) AS songs,
+        countIf(ms_played < 30000) AS skips,
+        min(played_at) AS first_play,
+        max(played_at) AS last_play
+    FROM listening
+    WHERE 1 = 1
+    {% if defined(start) %} AND played_at >= {{ DateTime(start) }} {% end %}
+    {% if defined(end) %} AND played_at < {{ DateTime(end) }} {% end %}
+
+TYPE endpoint
